@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# tw-yt-altplayer — copia el código de solo lectura de /usr/share a una
+# copia de trabajo por usuario, para que twyt-secrets.json y
+# twyt-settings.json puedan escribirse (el paquete de Arch se instala en
+# /usr/share, de solo lectura para un usuario normal). El servidor que
+# arranca tw-yt-altplayer.py ya abre el navegador solo, así que este
+# lanzador no tiene que hacer nada más.
+set -euo pipefail
+
+ORIGEN="/usr/share/tw-yt-altplayer"
+DESTINO="${XDG_DATA_HOME:-$HOME/.local/share}/tw-yt-altplayer"
+
+mkdir -p "$DESTINO"
+
+if command -v rsync &>/dev/null; then
+  rsync -a --exclude 'twyt-secrets.json' --exclude 'twyt-settings.json' "$ORIGEN"/ "$DESTINO"/
+else
+  find "$ORIGEN" -mindepth 1 -maxdepth 1 \
+    ! -name 'twyt-secrets.json' ! -name 'twyt-settings.json' \
+    -exec cp -r -t "$DESTINO" {} +
+fi
+
+cd "$DESTINO"
+
+if [ ! -f twyt-secrets.json ]; then
+  echo
+  echo "  [!] Sin configurar: copia twyt-secrets.example.json a"
+  echo "      twyt-secrets.json y rellena tus claves de Twitch/YouTube."
+  echo "      Guía: https://github.com/tizzenn/tw-yt-altplayer#configurar-tus-claves-de-api"
+  echo "      Carpeta: $DESTINO"
+  echo
+fi
+
+exec python3 tw-yt-altplayer.py

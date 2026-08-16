@@ -1,0 +1,51 @@
+# Maintainer: tizzenn
+pkgname=tw-yt-altplayer-git
+pkgver=r1.0000000
+pkgrel=1
+pkgdesc="Panel para ver en directo quién está en Twitch/YouTube entre tus streamers favoritos, y abrir el stream con un clic."
+arch=('any')
+url="https://github.com/tizzenn/tw-yt-altplayer"
+license=('GPL3')
+depends=('python3')
+optdepends=(
+  'firefox: navegador preferido para abrir el panel'
+  'xdg-utils: abre el navegador que tengas si no hay Firefox'
+)
+provides=('tw-yt-altplayer')
+conflicts=('tw-yt-altplayer')
+source=("$pkgname::git+https://github.com/tizzenn/tw-yt-altplayer.git"
+        "tw-yt-altplayer"
+        "tw-yt-altplayer.desktop")
+sha256sums=('SKIP'
+            'SKIP'
+            'SKIP')
+
+pkgver() {
+  cd "$pkgname"
+  printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+package() {
+  # El código de la app, de solo lectura: pacman lo gestiona y lo
+  # actualiza. Cada usuario trabaja sobre su propia copia en
+  # ~/.local/share/tw-yt-altplayer — ver el lanzador, que la sincroniza
+  # sin tocar twyt-secrets.json ni twyt-settings.json de cada uno.
+  #
+  # Fuera del paquete: los lanzadores de Windows (.bat/.ps1/.ico), que no
+  # pintan nada en Arch, y las claves/ajustes propios de cada usuario, que
+  # nunca viajan en el repositorio (ver .gitignore).
+  install -d "$pkgdir/usr/share/tw-yt-altplayer"
+  cd "$srcdir/$pkgname"
+  find . -mindepth 1 \
+    \( -path './.git*' -o -path './aur' -o -name '*.bat' -o -name '*.ps1' \
+       -o -name '*.ico' -o -name '*.ico.bak' -o -name 'twyt-secrets.json' \
+       -o -name 'twyt-settings.json' \) -prune \
+    -o -type f -print0 | \
+    xargs -0 cp --parents -t "$pkgdir/usr/share/tw-yt-altplayer/"
+
+  cd "$srcdir"
+  install -Dm755 tw-yt-altplayer "$pkgdir/usr/bin/tw-yt-altplayer"
+  install -Dm644 tw-yt-altplayer.desktop "$pkgdir/usr/share/applications/tw-yt-altplayer.desktop"
+  install -Dm644 "$pkgname/icono-256.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/tw-yt-altplayer.png"
+  install -Dm644 "$pkgname/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

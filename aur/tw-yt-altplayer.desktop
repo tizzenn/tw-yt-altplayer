@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TW-YT-AltPlayer
+Comment=Ve en directo quién está en Twitch/YouTube entre tus streamers favoritos
+Exec=tw-yt-altplayer
+Icon=tw-yt-altplayer
+Terminal=true
+Categories=AudioVideo;Network;
