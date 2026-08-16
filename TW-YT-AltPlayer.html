@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TW-YT-AltPlayer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0c;
+    --bg-grain: radial-gradient(circle at 20% 0%, rgba(145,71,255,.08), transparent 45%),
+                radial-gradient(circle at 85% 15%, rgba(235,4,0,.06), transparent 40%);
+    --surface: #151518;
+    --surface2: #1c1c21;
+    --border: #28282e;
+    --border-soft: #1e1e23;
+    --purple: #9147ff;
+    --purple-dim: #6e3fc9;
+    --live: #ff3b4e;
+    --live-glow: rgba(255,59,78,.4);
+    --yt: #ff0000;
+    --text: #f3f3f5;
+    --muted: #8d8d97;
+    --faint: #5c5c66;
+    --offline: #45454d;
+    --warn: #ffb547;
+
+    --font-display: 'Space Grotesk', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  }
+
+  body {
+    background: var(--bg);
+    background-image: var(--bg-grain);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    padding: 0 0 60px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 28px; background: rgba(21,21,24,.86); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-soft);
+    position: sticky; top: 0; z-index: 100; gap: 18px; flex-wrap: wrap;
+  }
+  .logo-block { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .logo { display: flex; align-items: center; gap: 9px; font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; }
+  .logo svg { color: var(--purple); flex-shrink: 0; }
+  .live-count {
+    font-family: var(--font-mono); font-size: .7rem; font-weight: 600; color: var(--live);
+    background: rgba(255,59,78,.1); border: 1px solid rgba(255,59,78,.3);
+    padding: 3px 9px; border-radius: 20px; letter-spacing: .02em;
+    display: none; align-items: center; gap: 6px;
+  }
+  .live-count .eq { display: flex; align-items: flex-end; gap: 2px; height: 9px; }
+  .live-count .eq span { width: 2px; background: var(--live); border-radius: 1px; animation: eq 1s ease-in-out infinite; }
+  .live-count .eq span:nth-child(1) { height: 40%; animation-delay: -.6s; }
+  .live-count .eq span:nth-child(2) { height: 100%; animation-delay: -.2s; }
+  .live-count .eq span:nth-child(3) { height: 65%; animation-delay: -.9s; }
+  @keyframes eq { 0%,100% { transform: scaleY(.4); } 50% { transform: scaleY(1); } }
+
+  .status-chip {
+    font-family: var(--font-mono); font-size: .64rem; color: var(--faint);
+    border: 1px solid var(--border-soft); padding: 3px 8px; border-radius: 20px;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .status-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+  .status-chip.ok .dot { background: #5fd97a; }
+  .status-chip.err .dot { background: var(--live); }
+
+  .tw-connect {
+    display: flex; align-items: center; gap: 6px; cursor: pointer;
+    background: rgba(145,71,255,.12); border: 1px solid rgba(145,71,255,.4); color: var(--purple);
+    border-radius: 20px; padding: 4px 12px; font-family: var(--font-body); font-size: .72rem; font-weight: 600;
+    transition: all .15s;
+  }
+  .tw-connect:hover { background: var(--purple); color: #fff; border-color: var(--purple); }
+  .tw-connect.connected { background: rgba(95,217,122,.12); border-color: rgba(95,217,122,.4); color: #5fd97a; }
+  .tw-connect.connected:hover { background: #3a7d4a; color: #fff; }
+
+  .filters { display: flex; gap: 6px; background: var(--surface); padding: 4px; border-radius: 9px; border: 1px solid var(--border-soft); }
+  .filter-btn {
+    background: transparent; border: none; color: var(--muted);
+    border-radius: 6px; padding: 6px 14px; font-family: var(--font-body); font-size: .78rem; font-weight: 600;
+    cursor: pointer; transition: all .15s;
+  }
+  .filter-btn:hover { color: var(--text); }
+  .filter-btn.active { background: var(--purple); color: #fff; }
+
+  .refresh-bar { display: flex; align-items: center; gap: 10px; font-size: .76rem; color: var(--muted); font-family: var(--font-mono); }
+  .progress-ring { position: relative; width: 28px; height: 28px; }
+  .progress-ring svg { transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: var(--border); stroke-width: 3; }
+  .ring-fill { fill: none; stroke: var(--purple); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 69.1; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear; }
+  .ring-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: .46rem; font-weight: 600; color: var(--purple); font-family: var(--font-mono); }
+  .refresh-now {
+    background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 6px;
+    padding: 5px 11px; font-family: var(--font-body); font-size: .74rem; font-weight: 600; cursor: pointer; transition: all .15s;
+  }
+  .refresh-now:hover { border-color: var(--purple); color: var(--text); background: rgba(145,71,255,.08); }
+
+  /* ── MAIN ── */
+  main { padding: 32px 28px 0; max-width: 1400px; margin: 0 auto; }
+
+  .section-label {
+    font-family: var(--font-display); font-size: .72rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 16px; display: flex; align-items: center; gap: 9px;
+  }
+  .section-label::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 8px var(--live-glow); animation: pulse 1.8s ease infinite; }
+  .section-label.offline-label::before { background: var(--offline); box-shadow: none; animation: none; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 11px; margin-bottom: 34px; }
+  /* Los desconectados: fichas pequeñas y en UNA SOLA LÍNEA. Lo que no cabe se
+     oculta (los desconectados no son interesantes; así queda sitio abajo).
+     Al filtrar por "Desconectados" se permite el desdoble para verlos todos. */
+  #offlineGrid {
+    display: flex; flex-wrap: nowrap; overflow: hidden;
+    gap: 8px; margin-bottom: 20px;
+  }
+  #offlineGrid .card { flex: 0 0 92px; width: 92px; }
+  #offlineGrid.expandido { flex-wrap: wrap; overflow: visible; }
+
+  /* ── CARD ── */
+  .card {
+    position: relative; background: var(--surface); border: 1px solid var(--border-soft);
+    border-radius: 12px; overflow: hidden;
+    transition: transform .18s ease, border-color .18s, box-shadow .18s;
+    aspect-ratio: 1/1.12; display: flex; flex-direction: column;
+  }
+  .card { cursor: pointer; }
+  .card:hover { transform: translateY(-4px); border-color: var(--purple-dim); box-shadow: 0 10px 28px rgba(0,0,0,.45); }
+  .card.live { border-color: rgba(255,59,78,.55); box-shadow: 0 0 0 1px rgba(255,59,78,.25); }
+  .card.live:hover { box-shadow: 0 0 0 1px rgba(255,59,78,.4), 0 14px 32px var(--live-glow); }
+  .card.offline { opacity: .55; filter: grayscale(.3); cursor: pointer; aspect-ratio: 1/1; }
+  .card.offline:hover { opacity: 1; filter: none; transform: translateY(-2px); border-color: var(--purple-dim); box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+  /* En desconectados encogemos textos y controles para que la ficha respire */
+  #offlineGrid .card-info { padding: 6px 7px 7px; }
+  #offlineGrid .card-name { font-size: .68rem; }
+  #offlineGrid .offline-tag { font-size: .54rem; }
+  #offlineGrid .play-hint svg { width: 30px; height: 30px; }
+  #offlineGrid .gear { width: 20px; height: 20px; top: 4px; left: 4px; }
+  #offlineGrid .gear svg { width: 12px; height: 12px; }
+  #offlineGrid .pref-badge { font-size: .66rem; padding: 0 4px; bottom: 4px; right: 4px; }
+  .card.hidden { display: none; }
+
+  .card-thumb { flex: 1; position: relative; overflow: hidden; background: var(--surface2); }
+  .card-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s ease; }
+  .card:hover .card-thumb img { transform: scale(1.045); }
+  .card.live .card-thumb::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, transparent 50%, rgba(0,0,0,.6) 100%);
+  }
+
+  .live-badge {
+    position: absolute; top: 8px; left: 8px; display: flex; align-items: center; gap: 5px;
+    background: rgba(0,0,0,.65); backdrop-filter: blur(2px); padding: 3px 7px 3px 6px; border-radius: 5px;
+  }
+  .live-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 6px var(--live-glow); }
+  .live-badge span { font-family: var(--font-mono); font-size: .56rem; font-weight: 600; letter-spacing: .04em; color: #fff; text-transform: uppercase; }
+
+  .viewers {
+    position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.65); backdrop-filter: blur(2px); color: #fff;
+    font-family: var(--font-mono); font-size: .64rem; font-weight: 600; padding: 3px 7px; border-radius: 5px;
+    display: flex; align-items: center; gap: 4px; letter-spacing: .01em;
+  }
+
+  /* Icono de ajustes (⚙) de cada ficha: elige la plataforma preferida */
+  .gear {
+    position: absolute; top: 6px; left: 6px; width: 26px; height: 26px; border-radius: 50%;
+    background: rgba(0,0,0,.6); border: none; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 7; opacity: .82; transition: opacity .15s, background .15s, transform .12s;
+  }
+  .gear svg { width: 15px; height: 15px; fill: #fff; }
+  .gear:hover { opacity: 1; background: rgba(0,0,0,.82); transform: rotate(35deg); }
+
+  /* Insignia de la plataforma preferida (🌐/▶️/🎭), abajo a la derecha */
+  .pref-badge {
+    position: absolute; bottom: 6px; right: 6px; z-index: 5;
+    background: rgba(0,0,0,.62); border-radius: 7px; padding: 1px 6px; font-size: .82rem; line-height: 1.4;
+  }
+
+  /* Menú flotante de elección de plataforma (anclado al ⚙, montado en <body>) */
+  .pref-menu {
+    position: fixed; z-index: 500; min-width: 178px; padding: 5px;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 11px;
+    box-shadow: 0 14px 40px rgba(0,0,0,.6);
+  }
+  .pref-menu[hidden] { display: none; }
+  .pref-menu button {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px;
+    background: none; border: none; border-radius: 8px; cursor: pointer; text-align: left;
+    color: var(--text); font-family: inherit; font-size: .8rem;
+  }
+  .pref-menu button:hover { background: var(--surface); }
+  .pref-menu button.activo { background: rgba(255,59,78,.14); }
+  .pref-menu .pm-ico { font-size: 1.05rem; width: 22px; text-align: center; }
+  .pref-menu .pm-txt { display: flex; flex-direction: column; line-height: 1.2; flex: 1; }
+  .pref-menu .pm-txt small { color: var(--muted); font-size: .62rem; }
+  .pref-menu .pm-tick { color: var(--live); font-weight: 700; }
+
+  /* Pista de "reproducir" al pasar por encima de la ficha (la ficha es pulsable) */
+  .play-hint {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    opacity: 0; z-index: 4; transition: opacity .15s; pointer-events: none;
+    background: radial-gradient(circle at center, rgba(0,0,0,.35), transparent 65%);
+  }
+  .play-hint svg { width: 46px; height: 46px; fill: #fff; filter: drop-shadow(0 2px 8px rgba(0,0,0,.6)); }
+  .card:hover .play-hint { opacity: .95; }
+
+  /* Botón de Configuración en la cabecera */
+  .config-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: 9px; cursor: pointer;
+    background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+    transition: color .15s, border-color .15s, transform .12s;
+  }
+  .config-btn svg { width: 18px; height: 18px; fill: currentColor; }
+  .config-btn:hover { color: var(--text); border-color: var(--purple-dim); transform: rotate(35deg); }
+
+  /* Panel de Configuración (modal) */
+  .cfg-overlay {
+    position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.62); backdrop-filter: blur(3px); padding: 20px;
+  }
+  /* Sin esto, el display:flex de arriba anula el hidden y el panel se queda
+     abierto y sin poder cerrarse (más específico que el [hidden] del navegador). */
+  .cfg-overlay[hidden] { display: none; }
+  .cfg-panel {
+    width: min(560px, 100%); max-height: 86vh; display: flex; flex-direction: column;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    box-shadow: 0 24px 70px rgba(0,0,0,.6); overflow: hidden;
+  }
+  .cfg-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 4px; }
+  .cfg-head h2 { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; color: var(--text); }
+  .cfg-cerrar {
+    background: none; border: none; color: var(--muted); font-size: 1rem; cursor: pointer;
+    width: 30px; height: 30px; border-radius: 8px;
+  }
+  .cfg-cerrar:hover { background: var(--surface2); color: var(--text); }
+  .cfg-sub { padding: 0 18px 10px; color: var(--muted); font-size: .76rem; }
+  .cfg-lista { overflow-y: auto; padding: 4px 12px 14px; }
+  .cfg-row {
+    display: flex; align-items: center; gap: 11px; padding: 9px 6px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .cfg-row:last-child { border-bottom: none; }
+  .cfg-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; }
+  .cfg-nombre {
+    flex: 1; min-width: 0; font-size: .82rem; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cfg-opts { display: flex; gap: 4px; flex: 0 0 auto; }
+  .cfg-opt {
+    display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; border-radius: 8px;
+    background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+    cursor: pointer; font-family: inherit; font-size: .68rem; transition: all .13s;
+  }
+  .cfg-opt .cfg-ico { font-size: .82rem; }
+  .cfg-opt:hover { border-color: var(--purple-dim); color: var(--text); }
+  .cfg-opt.activo { background: rgba(255,59,78,.14); border-color: var(--live); color: var(--text); }
+  @media (max-width: 480px) {
+    .cfg-opt .cfg-lbl { display: none; }   /* en móvil, solo el icono para que quepan */
+    .cfg-opt { padding: 8px; }
+  }
+
+  .card-info { padding: 9px 10px 10px; background: var(--surface); border-top: 1px solid var(--border-soft); }
+  .card-name { font-family: var(--font-display); font-size: .8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); line-height: 1.25; }
+  .card-game { font-size: .68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .offline-tag { font-family: var(--font-mono); font-size: .62rem; color: var(--faint); margin-top: 2px; letter-spacing: .02em; }
+
+  /* ── TOASTS ── */
+  .toast-container { position: fixed; bottom: 18px; right: 18px; display: flex; flex-direction: column; gap: 10px; z-index: 300; }
+  .toast {
+    display: flex; align-items: center; gap: 10px; background: var(--surface);
+    border: 1px solid var(--live); border-radius: 11px; padding: 10px 14px 10px 10px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.55); min-width: 220px; max-width: 300px;
+    animation: toastIn .25s ease; cursor: pointer;
+  }
+  .toast img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 2px solid var(--live); }
+  .toast-text { flex: 1; }
+  .toast-title { font-family: var(--font-display); font-size: .78rem; font-weight: 600; }
+  .toast-sub { font-size: .68rem; color: var(--muted); margin-top: 1px; }
+  .toast.leaving { animation: toastOut .25s ease forwards; }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes toastOut { to { opacity: 0; transform: translateX(20px); } }
+
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+
+  /* ── PANELES INFERIORES (descubrimiento + TVE) ── */
+  .bottom-panels {
+    max-width: 1400px; margin: 8px auto 0; padding: 0 28px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
+  }
+  .panel {
+    background: var(--surface); border: 1px solid var(--border-soft); border-radius: 14px;
+    overflow: hidden; display: flex; flex-direction: column; min-height: 260px;
+  }
+  .panel-head {
+    display: flex; align-items: center; gap: 9px; padding: 12px 16px;
+    border-bottom: 1px solid var(--border-soft); background: var(--surface2);
+  }
+  .panel-head .ph-icon { display: flex; }
+  .panel-head h3 { font-family: var(--font-display); font-size: .82rem; font-weight: 600; letter-spacing: .01em; flex: 1; }
+  .panel-head .ph-sub { font-family: var(--font-mono); font-size: .6rem; color: var(--faint); }
+  .panel-head .ph-refresh { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 3px 8px; font-size: .66rem; cursor: pointer; font-family: var(--font-body); }
+  .panel-head .ph-refresh:hover { border-color: var(--purple); color: var(--text); }
+
+  /* Descubrimiento */
+  .discover-body { flex: 1; display: flex; flex-direction: column; }
+  .discover-feature { position: relative; aspect-ratio: 16/9; background: var(--surface2); overflow: hidden; cursor: pointer; }
+  .discover-feature img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s; }
+  .discover-feature:hover img { transform: scale(1.04); }
+  .discover-feature .df-overlay {
+    position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(0,0,0,.88));
+    display: flex; flex-direction: column; justify-content: flex-end; padding: 12px 14px;
+  }
+  .discover-feature .df-live {
+    position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 5px;
+    background: var(--live); padding: 3px 8px; border-radius: 5px;
+    font-family: var(--font-mono); font-size: .58rem; font-weight: 600; text-transform: uppercase; color: #fff;
+  }
+  .discover-feature .df-viewers {
+    position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,.7); backdrop-filter: blur(3px);
+    padding: 3px 8px; border-radius: 5px; font-family: var(--font-mono); font-size: .62rem; font-weight: 600; color: #fff;
+  }
+  .df-title { font-family: var(--font-display); font-size: .84rem; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .df-meta { font-size: .7rem; color: #cfcfd6; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .df-meta b { color: var(--purple); font-weight: 600; }
+  .discover-strip { display: flex; gap: 0; border-top: 1px solid var(--border-soft); }
+  .discover-strip .ds-item { flex: 1; position: relative; aspect-ratio: 16/10; cursor: pointer; overflow: hidden; border-right: 1px solid var(--border-soft); }
+  .discover-strip .ds-item:last-child { border-right: none; }
+  .discover-strip .ds-item img { width: 100%; height: 100%; object-fit: cover; opacity: .82; transition: opacity .2s, transform .3s; }
+  .discover-strip .ds-item:hover img { opacity: 1; transform: scale(1.06); }
+  .discover-strip .ds-v { position: absolute; bottom: 4px; right: 4px; background: rgba(0,0,0,.72); font-family: var(--font-mono); font-size: .54rem; font-weight: 600; color: #fff; padding: 1px 5px; border-radius: 4px; }
+  .discover-loading, .panel-loading { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--faint); font-family: var(--font-mono); font-size: .72rem; padding: 40px 0; }
+
+  /* TVE */
+  .tve-body { flex: 1; display: flex; flex-direction: column; position: relative; }
+  .tve-body iframe { width: 100%; flex: 1; border: 0; background: #000; min-height: 220px; }
+  .tve-fallback {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 30px; text-align: center;
+    background: radial-gradient(circle at 50% 35%, #1a1a20, #0d0d10);
+  }
+  .tve-fallback .tve-logo { font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; letter-spacing: .02em; color: var(--text); }
+  .tve-fallback .tve-logo span { color: #ffb547; }
+  .tve-fallback p { font-size: .76rem; color: var(--muted); max-width: 300px; line-height: 1.5; }
+  .tve-btn {
+    display: inline-flex; align-items: center; gap: 8px; background: #0a58ca; color: #fff; border: none; cursor: pointer;
+    padding: 11px 22px; border-radius: 9px; font-family: var(--font-display); font-size: .84rem; font-weight: 600; transition: all .15s; text-decoration: none;
+  }
+  .tve-btn:hover { background: #0b6bf0; transform: translateY(-1px); box-shadow: 0 8px 22px rgba(11,107,240,.35); }
+
+  @media (max-width: 820px) { .bottom-panels { grid-template-columns: 1fr; } }
+
+  @media (max-width: 480px) {
+    main { padding: 20px 14px 0; } header { padding: 12px 14px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(122px,1fr)); gap: 10px; }
+    .refresh-bar span#refreshText { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-block">
+    <div class="logo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M2.5 1L1 5v16h5v3h3l3-3h4l5-5V1H2.5zM21 15l-3 3h-5l-3 3v-3H5V3h16v12z"/>
+        <path d="M18 7h-2v5h2V7zm-5 0h-2v5h2V7z"/>
+      </svg>
+      TW-YT-AltPlayer
+    </div>
+    <div class="live-count" id="liveCountBadge">
+      <span class="eq"><span></span><span></span><span></span></span>
+      <span id="liveCountText">0 en directo</span>
+    </div>
+    <div class="status-chip" id="twitchStatusChip"><span class="dot"></span><span>Twitch</span></div>
+    <div class="status-chip" id="ytStatusChip"><span class="dot"></span><span>YouTube</span></div>
+    <button id="twitchConnectBtn" class="tw-connect" title="Conecta tu cuenta para cargar tus seguidos reales de Twitch">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M2.5 1L1 5v16h5v3h3l3-3h4l5-5V1H2.5zM21 15l-3 3h-5l-3 3v-3H5V3h16v12z"/><path d="M18 7h-2v5h2V7zm-5 0h-2v5h2V7z"/></svg>
+      <span id="twitchConnectLabel">Conectar</span>
+    </button>
+  </div>
+  <div class="filters">
+    <button class="filter-btn active" data-filter="all">Todos</button>
+    <button class="filter-btn" data-filter="live">En directo</button>
+    <button class="filter-btn" data-filter="offline">Desconectados</button>
+  </div>
+  <div class="refresh-bar">
+    <div class="progress-ring">
+      <svg viewBox="0 0 24 24" width="28" height="28">
+        <circle class="ring-bg" cx="12" cy="12" r="11"/>
+        <circle class="ring-fill" id="ringFill" cx="12" cy="12" r="11"/>
+      </svg>
+      <div class="ring-label" id="ringLabel">5:00</div>
+    </div>
+    <span id="refreshText">Twitch en 5:00</span>
+    <button class="refresh-now" onclick="forceRefresh()">↻ Ahora</button>
+    <button class="config-btn" id="configBtn" title="Configuración — plataforma preferida de cada streamer" onclick="abrirConfig()"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.49.49 0 0 0 .12.61l2.03 1.58c-.05.3-.07.62-.07.94 0 .32.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <div id="liveSection">
+    <div class="section-label">En directo</div>
+    <div class="grid" id="liveGrid"></div>
+  </div>
+  <div id="offlineSection">
+    <div class="section-label offline-label">Desconectados</div>
+    <div class="grid" id="offlineGrid"></div>
+  </div>
+</main>
+
+<div class="bottom-panels">
+  <!-- ABAJO IZQUIERDA: descubrimiento de Twitch (streams destacados en directo) -->
+  <div class="panel" id="discoverPanel">
+    <div class="panel-head">
+      <span class="ph-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="#9147ff"><path d="M2.5 1L1 5v16h5v3h3l3-3h4l5-5V1H2.5zM21 15l-3 3h-5l-3 3v-3H5V3h16v12z"/><path d="M18 7h-2v5h2V7zm-5 0h-2v5h2V7z"/></svg></span>
+      <h3>Descubre en Twitch</h3>
+      <span class="ph-sub" id="discoverSub"></span>
+      <button class="ph-refresh" onclick="fetchDiscover()">↻</button>
+    </div>
+    <div class="discover-body" id="discoverBody">
+      <div class="discover-loading">Cargando streams destacados…</div>
+    </div>
+  </div>
+
+  <!-- ABAJO DERECHA: TVE Play (embed si carga; si no, botón) -->
+  <div class="panel" id="tvePanel">
+    <div class="panel-head">
+      <span class="ph-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="#ffb547"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18v12z"/></svg></span>
+      <h3>TVE Play — en directo</h3>
+      <span class="ph-sub">RTVE</span>
+    </div>
+    <div class="tve-body" id="tveBody">
+      <div class="panel-loading">Comprobando TVE Play…</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Menú flotante del ⚙ de cada ficha (lo posiciona abrirMenuPref) -->
+<div id="prefMenu" class="pref-menu" hidden></div>
+
+<!-- Panel de Configuración: plataforma preferida de cada streamer -->
+<div id="configOverlay" class="cfg-overlay" hidden onclick="if(event.target===this)cerrarConfig()">
+  <div class="cfg-panel">
+    <div class="cfg-head">
+      <h2>Configuración</h2>
+      <button class="cfg-cerrar" onclick="cerrarConfig()" title="Cerrar">✕</button>
+    </div>
+    <p class="cfg-sub">Elige en qué plataforma se abre cada streamer al pulsar su ficha.</p>
+    <div class="cfg-lista" id="configLista"></div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════════════
+   CONFIGURACIÓN — credenciales de API
+   Las claves YA NO van aquí: se cargan en init() desde twyt-secrets.json,
+   un fichero junto al HTML que el .gitignore excluye del repositorio.
+   Copia twyt-secrets.example.json a twyt-secrets.json y rellena tus
+   propias claves (ver README.md).
+   ════════════════════════════════════════════════════════════════ */
+let TWITCH_CLIENT_ID = '';
+let TWITCH_CLIENT_SECRET = '';
+let YT_API_KEY = '';
+
+async function cargarClaves() {
+  try {
+    const resp = await fetch('twyt-secrets.json', { cache: 'no-store' });
+    if (!resp.ok) throw new Error('sin twyt-secrets.json');
+    const claves = await resp.json();
+    TWITCH_CLIENT_ID = claves.twitchClientId || '';
+    TWITCH_CLIENT_SECRET = claves.twitchClientSecret || '';
+    YT_API_KEY = claves.youtubeApiKey || '';
+  } catch (e) {
+    console.warn('No se pudieron cargar las claves de twyt-secrets.json. ' +
+      'Copia twyt-secrets.example.json a twyt-secrets.json y rellena tus claves (ver README.md).');
+  }
+}
+
+// Twitch (barato: 1 llamada cubre todos los canales) → cada 5 min, como pediste.
+const TWITCH_REFRESH_MS = 5 * 60 * 1000;
+// YouTube (caro: 100 unidades de cuota por canal comprobado) → cada 5h por defecto.
+// Con ~20 canales eso son 2000 unidades por ciclo: ~5 ciclos/día caben en la
+// cuota gratuita de 10.000 unidades/día. Sube este número si añades canales,
+// bájalo si pides más cuota a Google.
+const YOUTUBE_REFRESH_MS = 5 * 60 * 60 * 1000;
+
+const DEFAULT_AVATAR = 'https://static-cdn.jtvnw.net/user-default-pictures-uv/ebe4cd89-b4f4-4cd9-adac-2f30151b4209-profile_image-300x300.png';
+
+/* ════════════════════════════════════════════════════════════════
+   FETCH CON REINTENTOS — "Failed to fetch" es un fallo de red (la
+   petición ni llegó a completarse), no un error de la API. Suele pasar
+   al lanzar muchas peticiones seguidas: throttling del navegador, una
+   extensión que bloquea/interfiere puntualmente, o un hipo de red.
+   Reintenta un par de veces con una pequeña espera antes de rendirse.
+   ════════════════════════════════════════════════════════════════ */
+async function fetchWithRetry(url, options, retries = 2, delayMs = 700) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await fetch(url, options);
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries) await new Promise(r => setTimeout(r, delayMs * (attempt + 1)));
+    }
+  }
+  throw lastErr;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   LISTA DE STREAMERS
+   Prioridad: (1) tus seguidos reales de Twitch si has conectado tu
+   cuenta; (2) si no, el ÚLTIMO conjunto de seguidos que se obtuvo y se
+   guardó en caché; (3) si nunca has conectado, esta lista manual de
+   reserva. Solo identificadores; el resto se consulta en vivo.
+   ════════════════════════════════════════════════════════════════ */
+const FALLBACK_STREAMERS = [
+  { name: 'Recuerd0p',          twitch: 'recuerd0p',           ytHandle: '@recuerdopstyle', ytChannelId: 'UCoyCnaBMeAAjiohDC8F9z5w' },
+  { name: 'NorgannonHH',        twitch: 'norgannonhh',         ytHandle: '@norgannonhh' },
+  { name: 'perfilraro',         twitch: 'perfilraro',          ytHandle: '@perfilraro' },
+  { name: 'KalathrasLolweapon', twitch: 'kalathraslolweapon',  ytHandle: '@Lolweapon' },
+  { name: 'ElChiringuitoTV',    twitch: 'elchiringuitotv',     ytHandle: '@ElChiringuitoTV' },
+  { name: 'skain',              twitch: 'skain',                ytHandle: '@skain24' },
+  { name: 'Kestico',            twitch: 'kestico',              ytHandle: '@kestico' },
+  { name: 'LaMejorClase',       twitch: 'lamejorclase',         ytHandle: '@LaMejorClase' },
+  { name: 'orslok',             twitch: 'orslok',                ytHandle: '@orslokXX' },
+  { name: 'CosasMilitares',     twitch: 'cosasmilitares',       ytHandle: '@CosasMilitares' },
+  { name: 'agorafutbol',        twitch: 'agorafutbol',          ytHandle: '@agorafutbol' },
+  { name: 'JoelusFitness',      twitch: 'joelusfitness',        ytHandle: '@JoelusFitness' },
+  { name: 'Anujbost',           twitch: 'anujbost',              ytHandle: '@anujbostt' },
+  { name: 'xgalazzx',           twitch: 'xgalazzx',              ytHandle: '@xgalazzx' },
+  { name: 'IlloJuan',           twitch: 'illojuan',              ytHandle: '@IlloJuan_' },
+  { name: 'Ache',               twitch: 'ache',                   ytHandle: '@Acheglz' },
+  { name: 'ibai',               twitch: 'ibai',                   ytHandle: '@ibaillanos' },
+  { name: 'Dheylo',             twitch: 'dheylo',                 ytHandle: '@Dheylo' },
+  { name: 'PaPiVisen',          twitch: 'papivisen',             ytHandle: '@PaPiVisen' },
+];
+
+// Caché del último conjunto de seguidos obtenido desde tu cuenta.
+const FOLLOWS_CACHE_KEY = 'twyt_last_follows';
+
+function loadCachedFollows() {
+  try {
+    const raw = localStorage.getItem(FOLLOWS_CACHE_KEY);
+    if (!raw) return null;
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) && arr.length ? arr : null;
+  } catch (e) { return null; }
+}
+function saveCachedFollows(list) {
+  try { localStorage.setItem(FOLLOWS_CACHE_KEY, JSON.stringify(list)); } catch (e) {}
+}
+
+// STREAMER_CONFIG se decide al arrancar: caché de seguidos > reserva manual.
+// (Si conectas la cuenta, se sustituye en caliente y se re-renderiza.)
+let STREAMER_CONFIG = loadCachedFollows() || FALLBACK_STREAMERS.slice();
+
+// Estado en memoria, indexado por nombre de streamer
+const state = {};
+function buildState() {
+  Object.keys(state).forEach(k => delete state[k]);
+  STREAMER_CONFIG.forEach(s => {
+    state[s.name] = {
+      ...s,
+      avatar: DEFAULT_AVATAR,
+      twitchLive: false, twitchViewers: 0, twitchGame: '', twitchTitle: '',
+      youtubeLive: false, youtubeVideoId: null, youtubeViewers: 0, youtubeTitle: '',
+      youtubeChannelId: null,
+    };
+  });
+}
+buildState();
+
+/* ════════════════════════════════════════════════════════════════
+   TWITCH — token de aplicación + datos en tiempo real
+   ════════════════════════════════════════════════════════════════ */
+let twitchToken = null;
+let twitchTokenExpiry = 0;
+
+async function getTwitchToken() {
+  if (twitchToken && Date.now() < twitchTokenExpiry - 60000) return twitchToken;
+  // OJO: el body se envía como STRING (.toString()), no como objeto
+  // URLSearchParams directo. Algunas extensiones del navegador interceptan
+  // fetch() e intentan clonar sus argumentos con structuredClone para
+  // inspeccionarlos; URLSearchParams no es clonable y eso provocaba
+  // "DataCloneError: URLSearchParams object could not be cloned" y tumbaba
+  // la petición. Un string sí es clonable sin problema.
+  const resp = await fetch('https://id.twitch.tv/oauth2/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: TWITCH_CLIENT_ID,
+      client_secret: TWITCH_CLIENT_SECRET,
+      grant_type: 'client_credentials'
+    }).toString()
+  });
+  if (!resp.ok) throw new Error('No se pudo obtener el token de Twitch (' + resp.status + ')');
+  const data = await resp.json();
+  twitchToken = data.access_token;
+  twitchTokenExpiry = Date.now() + data.expires_in * 1000;
+  return twitchToken;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   LOGIN DE USUARIO (OAuth implícito) + TUS SEGUIDOS
+   El token de app de arriba es anónimo y no sabe a quién sigues. Para
+   leer TUS seguidos hace falta que autorices con tu cuenta (scope
+   user:read:follows). Es un token de usuario que se guarda localmente.
+   Al volver del login, Twitch nos devuelve #access_token=... en la URL.
+   ════════════════════════════════════════════════════════════════ */
+const USER_TOKEN_KEY = 'twyt_user_token';
+let twitchUserToken = null;
+let twitchUserId = null;
+
+function getRedirectUri() {
+  // Debe coincidir EXACTAMENTE con una URL registrada en la consola de
+  // desarrollador de Twitch para este Client-ID. Usamos la página actual.
+  return window.location.origin + window.location.pathname;
+}
+
+function startTwitchLogin() {
+  const redirect = getRedirectUri();
+  const scope = encodeURIComponent('user:read:follows');
+  const url = `https://id.twitch.tv/oauth2/authorize`
+            + `?client_id=${TWITCH_CLIENT_ID}`
+            + `&redirect_uri=${encodeURIComponent(redirect)}`
+            + `&response_type=token&scope=${scope}`;
+  window.location.href = url;
+}
+
+// Al cargar: ¿venimos de un login (hay #access_token en el hash)?
+function captureTokenFromHash() {
+  if (!window.location.hash) return;
+  const h = new URLSearchParams(window.location.hash.slice(1));
+  const tok = h.get('access_token');
+  if (tok) {
+    twitchUserToken = tok;
+    try { localStorage.setItem(USER_TOKEN_KEY, tok); } catch(e){}
+    // Limpiar el hash para no dejar el token en la barra de direcciones
+    history.replaceState(null, '', getRedirectUri());
+  }
+}
+
+function loadStoredUserToken() {
+  try { twitchUserToken = localStorage.getItem(USER_TOKEN_KEY) || null; } catch(e){ twitchUserToken = null; }
+}
+
+async function validateUserToken() {
+  if (!twitchUserToken) return false;
+  try {
+    const resp = await fetch('https://id.twitch.tv/oauth2/validate', {
+      headers: { 'Authorization': `OAuth ${twitchUserToken}` }
+    });
+    if (!resp.ok) { twitchUserToken = null; try { localStorage.removeItem(USER_TOKEN_KEY); } catch(e){} return false; }
+    const data = await resp.json();
+    twitchUserId = data.user_id;
+    return true;
+  } catch (e) { return false; }
+}
+
+// Descarga la lista COMPLETA de canales que sigues (paginada).
+async function fetchMyFollows() {
+  if (!twitchUserToken || !twitchUserId) return null;
+  const headers = { 'Client-Id': TWITCH_CLIENT_ID, 'Authorization': `Bearer ${twitchUserToken}` };
+  let cursor = null, all = [];
+  try {
+    do {
+      const url = `https://api.twitch.tv/helix/channels/followed?user_id=${twitchUserId}&first=100`
+                + (cursor ? `&after=${cursor}` : '');
+      const resp = await fetchWithRetry(url, { headers });
+      if (!resp.ok) throw new Error('followed ' + resp.status);
+      const data = await resp.json();
+      (data.data || []).forEach(f => all.push({
+        name: f.broadcaster_name,
+        twitch: f.broadcaster_login,
+        ytHandle: '@' + f.broadcaster_name.replace(/\s+/g, '')
+      }));
+      cursor = data.pagination?.cursor || null;
+    } while (cursor);
+  } catch (e) { console.error('fetchMyFollows', e); return null; }
+  return all.length ? all : null;
+}
+
+function updateConnectBtn(connected) {
+  const btn = document.getElementById('twitchConnectBtn');
+  const label = document.getElementById('twitchConnectLabel');
+  if (!btn) return;
+  if (connected) { btn.classList.add('connected'); label.textContent = 'Conectado'; btn.title = 'Cuenta conectada. Pulsa para recargar tus seguidos'; }
+  else { btn.classList.remove('connected'); label.textContent = 'Conectar'; btn.title = 'Conecta tu cuenta para cargar tus seguidos reales de Twitch'; }
+}
+
+// Aplica una nueva lista de seguidos en caliente y re-renderiza todo.
+async function applyFollowsList(list) {
+  STREAMER_CONFIG = list;
+  saveCachedFollows(list);
+  buildState();
+  migrarModosALogin();
+  render();
+  await resolveYoutubeChannelIds();
+  render();
+  await fetchTwitchData();
+  await fetchYoutubeLiveStatus();
+}
+
+async function initTwitchAccount() {
+  captureTokenFromHash();
+  if (!twitchUserToken) loadStoredUserToken();
+  const ok = await validateUserToken();
+  updateConnectBtn(ok);
+  if (ok) {
+    const follows = await fetchMyFollows();
+    if (follows) { await applyFollowsList(follows); }
+  }
+}
+
+// Botón: si no hay token, inicia login; si ya hay, recarga seguidos.
+document.getElementById('twitchConnectBtn').addEventListener('click', async () => {
+  if (twitchUserToken && twitchUserId) {
+    const follows = await fetchMyFollows();
+    if (follows) await applyFollowsList(follows);
+  } else {
+    startTwitchLogin();
+  }
+});
+
+async function fetchTwitchData() {
+  setStatusChip('twitchStatusChip', 'pending');
+  try {
+    const token = await getTwitchToken();
+    const headers = { 'Client-Id': TWITCH_CLIENT_ID, 'Authorization': `Bearer ${token}` };
+    const logins = STREAMER_CONFIG.map(s => s.twitch);
+
+    const userQS = logins.map(l => `login=${encodeURIComponent(l)}`).join('&');
+    const streamQS = logins.map(l => `user_login=${encodeURIComponent(l)}`).join('&');
+
+    const [usersResp, streamsResp] = await Promise.all([
+      fetchWithRetry(`https://api.twitch.tv/helix/users?${userQS}`, { headers }),
+      fetchWithRetry(`https://api.twitch.tv/helix/streams?${streamQS}&first=100`, { headers })
+    ]);
+    if (!usersResp.ok || !streamsResp.ok) throw new Error('Helix API error');
+
+    const users = (await usersResp.json()).data || [];
+    const streams = (await streamsResp.json()).data || [];
+
+    const byLogin = name => STREAMER_CONFIG.find(s => s.twitch.toLowerCase() === name.toLowerCase())?.name;
+
+    users.forEach(u => {
+      const key = byLogin(u.login);
+      if (key && u.profile_image_url) state[key].avatar = u.profile_image_url;
+    });
+
+    STREAMER_CONFIG.forEach(s => { state[s.name].twitchLive = false; });
+    streams.forEach(st => {
+      const key = byLogin(st.user_login);
+      if (!key) return;
+      state[key].twitchLive = true;
+      state[key].twitchViewers = st.viewer_count;
+      state[key].twitchGame = st.game_name;
+      state[key].twitchTitle = st.title;
+    });
+
+    setStatusChip('twitchStatusChip', 'ok');
+  } catch (err) {
+    console.error('Twitch:', err);
+    setStatusChip('twitchStatusChip', 'err');
+  }
+  notifyNewLive();
+  render();
+}
+
+/* ════════════════════════════════════════════════════════════════
+   YOUTUBE — resolución de canal (una vez, cacheada) + estado en directo
+   ════════════════════════════════════════════════════════════════ */
+const YT_CACHE_KEY = 'twyt_yt_channel_ids';
+
+async function resolveYoutubeChannelIds() {
+  let cache = {};
+  try { cache = JSON.parse(localStorage.getItem(YT_CACHE_KEY) || '{}'); } catch (e) {}
+
+  for (const s of STREAMER_CONFIG) {
+    if (getPref(s.twitch) !== 'youtube') continue;   // solo resolvemos canal si su preferencia es YouTube
+    // Prioridad: ID de canal introducido a mano (ajustes) > fijado en la ficha > resolver por handle.
+    const idFijado = SETTINGS.ytChannel[s.twitch] || s.ytChannelId;
+    if (idFijado) { state[s.name].youtubeChannelId = idFijado; continue; }
+    if (cache[s.ytHandle]) {
+      state[s.name].youtubeChannelId = cache[s.ytHandle].channelId;
+      if (cache[s.ytHandle].avatar && state[s.name].avatar === DEFAULT_AVATAR) {
+        state[s.name].avatar = cache[s.ytHandle].avatar;
+      }
+      continue;
+    }
+    try {
+      const url = `https://www.googleapis.com/youtube/v3/channels?part=snippet&forHandle=${encodeURIComponent(s.ytHandle)}&key=${YT_API_KEY}`;
+      const resp = await fetchWithRetry(url);
+      if (!resp.ok) throw new Error('YT channel lookup error ' + resp.status);
+      const data = await resp.json();
+      const item = (data.items || [])[0];
+      if (item) {
+        const channelId = item.id;
+        const avatar = item.snippet?.thumbnails?.medium?.url;
+        state[s.name].youtubeChannelId = channelId;
+        if (avatar && state[s.name].avatar === DEFAULT_AVATAR) state[s.name].avatar = avatar;
+        cache[s.ytHandle] = { channelId, avatar };
+      }
+    } catch (err) {
+      console.error('YT resolve', s.ytHandle, err);
+    }
+    // Pequeña pausa entre peticiones seguidas: reduce la probabilidad de
+    // "Failed to fetch" por throttling del navegador o de extensiones.
+    await new Promise(r => setTimeout(r, 120));
+  }
+  localStorage.setItem(YT_CACHE_KEY, JSON.stringify(cache));
+}
+
+async function fetchYoutubeLiveStatus() {
+  setStatusChip('ytStatusChip', 'pending');
+  try {
+    STREAMER_CONFIG.forEach(s => { state[s.name].youtubeLive = false; });
+
+    for (const s of STREAMER_CONFIG) {
+      if (getPref(s.twitch) !== 'youtube') continue;   // solo comprobamos directo de YouTube si es su preferencia
+      const channelId = state[s.name].youtubeChannelId;
+      if (!channelId) continue;
+      // maxResults=5: algunos canales emiten VARIOS directos a la vez (uno
+      // horizontal y otro vertical tipo Short). Los pedimos todos y elegimos
+      // el principal = el de MÁS espectadores, que es el horizontal.
+      const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${channelId}&eventType=live&type=video&maxResults=5&key=${YT_API_KEY}`;
+      const resp = await fetchWithRetry(searchUrl);
+      if (!resp.ok) { console.error('YT search', s.name, resp.status); continue; }
+      const data = await resp.json();
+      const items = (data.items || []).filter(it => it.id && it.id.videoId);
+      if (items.length) {
+        state[s.name].youtubeLive = true;
+        let mejor = items[0], mejorViewers = -1, mejorTitulo = items[0].snippet.title;
+        try {
+          const ids = items.map(it => it.id.videoId).join(',');
+          const vidUrl = `https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails,snippet&id=${ids}&key=${YT_API_KEY}`;
+          const vidData = await (await fetchWithRetry(vidUrl)).json();
+          (vidData.items || []).forEach(v => {
+            const vw = parseInt(v.liveStreamingDetails?.concurrentViewers || '0', 10);
+            if (vw > mejorViewers) {
+              mejorViewers = vw;
+              mejor = { id: { videoId: v.id } };
+              mejorTitulo = v.snippet?.title || mejorTitulo;
+            }
+          });
+        } catch (e) {}
+        state[s.name].youtubeVideoId = mejor.id.videoId;
+        state[s.name].youtubeTitle = mejorTitulo;
+        if (mejorViewers > 0) state[s.name].youtubeViewers = mejorViewers;
+      }
+      await new Promise(r => setTimeout(r, 120));
+    }
+    setStatusChip('ytStatusChip', 'ok');
+  } catch (err) {
+    console.error('YouTube:', err);
+    setStatusChip('ytStatusChip', 'err');
+  }
+  notifyNewLive();
+  render();
+}
+
+function setStatusChip(id, status) {
+  const el = document.getElementById(id);
+  el.classList.remove('ok', 'err');
+  if (status === 'ok') el.classList.add('ok');
+  if (status === 'err') el.classList.add('err');
+}
+
+/* ════════════════════════════════════════════════════════════════
+   PREFERENCIA DE PLATAFORMA POR STREAMER
+   Cada streamer tiene UNA plataforma preferida, elegida con el icono de
+   configuración (⚙) de su ficha. Al pulsar la ficha se abre en esa
+   plataforma, a pantalla completa, con sonido y máxima resolución.
+
+     'tw_teatro' → Twitch embebido en esta página (LO ÓPTIMO). Por defecto.
+     'youtube'   → directo de YouTube embebido.
+     'tw_web'    → pestaña normal de twitch.tv/canal (lo menos deseable;
+                   conviene usarla con la extensión "Alternate Player for
+                   Twitch.tv", que quita los anuncios).
+
+   La clave es SIEMPRE el login de Twitch (minúsculas, estable).
+
+   Persistencia en tres capas (de más a menos fiable):
+     1) POST a twyt-settings.json → el servidor de PowerShell lo escribe en
+        disco, junto al HTML. Sobrevive a que el navegador borre
+        cookies/almacén al cerrar y a los cambios de puerto. Es la verdad.
+     2) cookie (sobrevive a cambios de puerto, no al borrado del navegador).
+     3) localStorage (reserva final).
+   ════════════════════════════════════════════════════════════════ */
+const TWITCH_MODE_KEY = 'twyt_twitch_mode';   // clave antiquísima (solo migrar)
+const SETTINGS_KEY = 'twyt_settings';         // localStorage/cookie (reserva)
+const SETTINGS_URL = 'twyt-settings.json';    // archivo en disco (fuente principal)
+const PREF_DEFAULT = 'tw_web';
+
+// Metadatos de cada preferencia: icono, etiqueta y descripción. El orden de
+// este objeto es el orden en que aparecen las opciones (navegador primero).
+const PREFS = {
+  tw_web:    { icon: '🌐', label: 'Twitch navegador',   nota: 'Por defecto · mejor con "Alternate Player"' },
+  youtube:   { icon: '▶️', label: 'YouTube',            nota: '' },
+  tw_teatro: { icon: '🎭', label: 'Twitch teatro',     nota: 'Máxima calidad' }
+};
+
+// SETTINGS.pref      { login: 'tw_teatro'|'youtube'|'tw_web' }  (ausente = tw_teatro)
+// SETTINGS.ytChannel { login: 'UC...id...' }  canal de YouTube resuelto/introducido
+let SETTINGS = { pref: {}, ytChannel: {} };
+let settingsServidorOk = false;   // ¿el servidor guarda en disco?
+
+function normalizarSettings(o) {
+  o = o || {};
+  return {
+    pref: o.pref || {},
+    ytChannel: o.ytChannel || {},
+    // Se conservan si vienen del formato anterior, solo para migrar:
+    twitchMode: o.twitchMode,
+    youtubeEnabled: o.youtubeEnabled
+  };
+}
+function readSettingsCookie() {
+  const m = document.cookie.match(/(?:^|;\s*)twyt_settings=([^;]*)/);
+  if (!m) return null;
+  try { return JSON.parse(decodeURIComponent(m[1])); } catch (e) { return null; }
+}
+function writeSettingsCookie(s) {
+  try {
+    document.cookie = SETTINGS_KEY + '=' + encodeURIComponent(JSON.stringify(s)) +
+      '; max-age=' + (400 * 24 * 3600) + '; path=/; SameSite=Lax';
+  } catch (e) {}
+}
+function leerSettingsLocales() {
+  const c = readSettingsCookie();
+  if (c) return normalizarSettings(c);
+  try {
+    const l = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+    if (l) return normalizarSettings(l);
+  } catch (e) {}
+  let modosViejos = {};
+  try { modosViejos = JSON.parse(localStorage.getItem(TWITCH_MODE_KEY) || '{}') || {}; } catch (e) {}
+  return normalizarSettings({ twitchMode: modosViejos });
+}
+
+/** Carga los ajustes al arrancar: primero el disco (servidor), luego reservas. */
+async function cargarSettings() {
+  try {
+    const r = await fetch(SETTINGS_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) {
+      SETTINGS = normalizarSettings(await r.json());
+      settingsServidorOk = true;
+    } else if (r.status === 404) {
+      settingsServidorOk = true;               // servidor presente, sin archivo aún
+      SETTINGS = leerSettingsLocales();
+    } else {
+      SETTINGS = leerSettingsLocales();
+    }
+  } catch (e) {
+    SETTINGS = leerSettingsLocales();          // sin API (file://): solo reservas
+  }
+  migrarAjustes();
+}
+
+/** Guarda en las tres capas. El POST es el que persiste de verdad en disco. */
+function guardarSettings() {
+  writeSettingsCookie(SETTINGS);
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); } catch (e) {}
+  if (settingsServidorOk) {
+    try {
+      fetch(SETTINGS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(SETTINGS)
+      }).catch(() => {});
+    } catch (e) {}
+  }
+}
+
+// Migra formatos anteriores (twitchMode/youtubeEnabled, claves por nombre) al
+// nuevo modelo de preferencia por login, y limpia lo viejo.
+function migrarAjustes() {
+  let cambiado = false;
+  if (SETTINGS.twitchMode && typeof SETTINGS.twitchMode === 'object') {
+    Object.entries(SETTINGS.twitchMode).forEach(([clave, modo]) => {
+      // La clave podía ser el nombre visible; la pasamos a login si procede.
+      const s = STREAMER_CONFIG.find(x => x.twitch === clave || x.name === clave);
+      const login = s ? s.twitch : clave;
+      if (!SETTINGS.pref[login]) {
+        SETTINGS.pref[login] = (modo === 'web') ? 'tw_web' : 'tw_teatro';
+      }
+    });
+    delete SETTINGS.twitchMode; cambiado = true;
+  }
+  if (SETTINGS.youtubeEnabled) { delete SETTINGS.youtubeEnabled; cambiado = true; }
+  if (cambiado) guardarSettings();
+}
+// Nombre antiguo que init()/applyFollowsList seguían llamando.
+function migrarModosALogin() { migrarAjustes(); }
+
+/* ── Preferencia de plataforma ── */
+function streamerPorLogin(login) {
+  return STREAMER_CONFIG.find(s => s.twitch === login) || null;
+}
+function getPref(login) { return SETTINGS.pref[login] || PREF_DEFAULT; }
+function setPref(login, pref) {
+  if (pref === PREF_DEFAULT) delete SETTINGS.pref[login];
+  else SETTINGS.pref[login] = pref;
+  guardarSettings();
+}
+
+/** Abre el streamer en su plataforma preferida (pantalla completa + sonido). */
+function abrirStreamer(login) {
+  const s = streamerPorLogin(login);
+  if (!s) return;
+  const pref = getPref(login);
+  if (pref === 'youtube') {
+    const ch = SETTINGS.ytChannel[login] || state[s.name].youtubeChannelId;
+    // Si sabemos qué directo es el principal (el de más espectadores = el
+    // horizontal), abrimos ESE vídeo; si no, el directo genérico del canal.
+    openYoutubeTheater(ch, s.ytHandle, state[s.name].youtubeVideoId);
+  } else if (pref === 'tw_web') {
+    openChannel('twitch', login);
+  } else {
+    openTwitchTheater(login);
+  }
+}
+
+/* ── Menú del icono ⚙ de cada ficha ── */
+function abrirMenuPref(gearEl, login) {
+  const menu = document.getElementById('prefMenu');
+  const actual = getPref(login);
+  menu.innerHTML = Object.entries(PREFS).map(([clave, v]) =>
+    `<button class="${clave === actual ? 'activo' : ''}" onclick="event.stopPropagation(); seleccionarPref('${login}','${clave}')">
+       <span class="pm-ico">${v.icon}</span>
+       <span class="pm-txt">${v.label}${v.nota ? `<small>${v.nota}</small>` : ''}</span>
+       ${clave === actual ? '<span class="pm-tick">✓</span>' : ''}
+     </button>`).join('');
+  const r = gearEl.getBoundingClientRect();
+  menu.style.top = Math.min(r.bottom + 4, window.innerHeight - 150) + 'px';
+  menu.style.left = Math.min(r.left, window.innerWidth - 190) + 'px';
+  menu.hidden = false;
+}
+function cerrarMenuPref() {
+  const menu = document.getElementById('prefMenu');
+  if (menu) menu.hidden = true;
+}
+async function seleccionarPref(login, pref) {
+  setPref(login, pref);
+  cerrarMenuPref();
+  render();
+  if (pref === 'youtube') await asegurarCanalYouTube(login);
+}
+// Cierra el menú al pulsar fuera de él.
+document.addEventListener('click', (e) => {
+  const menu = document.getElementById('prefMenu');
+  if (menu && !menu.hidden && !menu.contains(e.target) && !e.target.closest('.gear')) {
+    cerrarMenuPref();
+  }
+});
+
+/* ── Panel de Configuración (icono ⚙ de la cabecera) ──
+   Lista todos los streamers y, para cada uno, deja elegir su plataforma
+   preferida. Sustituye a los iconos que antes había en cada ficha. */
+function abrirConfig() {
+  const cont = document.getElementById('configLista');
+  const streamers = STREAMER_CONFIG.slice().sort((a, b) => a.name.localeCompare(b.name));
+  cont.innerHTML = streamers.map(s => {
+    const actual = getPref(s.twitch);
+    const avatar = (state[s.name] && state[s.name].avatar) || DEFAULT_AVATAR;
+    const opciones = Object.entries(PREFS).map(([clave, v]) =>
+      `<button class="cfg-opt ${clave === actual ? 'activo' : ''}" title="${v.label}${v.nota ? ' — ' + v.nota : ''}"
+        onclick="setPrefConfig('${s.twitch}', '${clave}', this)">
+        <span class="cfg-ico">${v.icon}</span><span class="cfg-lbl">${v.label}</span>
+      </button>`).join('');
+    return `<div class="cfg-row" data-login="${s.twitch}">
+        <img class="cfg-avatar" src="${avatar}" onerror="this.src='${DEFAULT_AVATAR}'" alt="">
+        <div class="cfg-nombre">${s.name}</div>
+        <div class="cfg-opts">${opciones}</div>
+      </div>`;
+  }).join('');
+  document.getElementById('configOverlay').hidden = false;
+}
+function cerrarConfig() {
+  document.getElementById('configOverlay').hidden = true;
+}
+async function setPrefConfig(login, pref, btnEl) {
+  setPref(login, pref);
+  // Actualiza el resaltado de la fila sin recargar todo el panel.
+  const fila = btnEl.closest('.cfg-row');
+  fila.querySelectorAll('.cfg-opt').forEach(b => b.classList.remove('activo'));
+  btnEl.classList.add('activo');
+  render();   // repinta las fichas (cambia lo que abrirá cada una)
+  if (pref === 'youtube') await asegurarCanalYouTube(login);
+}
+
+/* ── Resolución del canal de YouTube (con pregunta si no se encuentra) ── */
+
+// Convierte una entrada libre (URL, @handle, ID de canal o nombre) en un
+// channelId de YouTube (UC...), usando la API. Devuelve null si no lo logra.
+async function resolverEntradaYouTube(texto) {
+  if (!texto) return null;
+  texto = String(texto).trim();
+  let m = texto.match(/(UC[0-9A-Za-z_\-]{20,})/);      // ID de canal directo o /channel/UC...
+  if (m) return m[1];
+  let handle = null;
+  m = texto.match(/@([0-9A-Za-z._\-]+)/);              // @handle (suelto o dentro de una URL)
+  if (m) handle = '@' + m[1];
+  else if (/^[0-9A-Za-z._\-]+$/.test(texto)) handle = '@' + texto;
+  if (handle) {
+    try {
+      const url = `https://www.googleapis.com/youtube/v3/channels?part=id&forHandle=${encodeURIComponent(handle)}&key=${YT_API_KEY}`;
+      const d = await (await fetchWithRetry(url)).json();
+      const id = d.items && d.items[0] && d.items[0].id;
+      if (id) return id;
+    } catch (e) {}
+  }
+  // Último recurso: /c/nombre, /user/nombre o texto libre → búsqueda de canal.
+  m = texto.match(/\/(?:c|user)\/([^\/?#]+)/);
+  const termino = m ? m[1] : texto.replace(/^https?:\/\/[^\/]+\//, '');
+  try {
+    const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&maxResults=1&q=${encodeURIComponent(termino)}&key=${YT_API_KEY}`;
+    const d = await (await fetchWithRetry(url)).json();
+    const it = d.items && d.items[0];
+    const id = it && (it.snippet && it.snippet.channelId || it.id && it.id.channelId);
+    if (id) return id;
+  } catch (e) {}
+  return null;
+}
+
+// Garantiza que tenemos el canal de YouTube de un streamer. Si no se puede
+// resolver por su handle, lo PREGUNTA al usuario y lo GUARDA (ytChannel).
+async function asegurarCanalYouTube(login) {
+  const s = streamerPorLogin(login);
+  if (!s) return;
+  if (SETTINGS.ytChannel[login]) {                     // ya lo teníamos guardado
+    state[s.name].youtubeChannelId = SETTINGS.ytChannel[login];
+  }
+  if (state[s.name].youtubeChannelId) { fetchYoutubeLiveStatus(); return; }
+
+  let ch = await resolverEntradaYouTube(s.ytHandle);
+  if (!ch) {
+    const entrada = window.prompt(
+      `No encuentro el canal de YouTube de ${s.name}.\n\n` +
+      `Pega su URL de YouTube, su @handle o el ID del canal:`, '');
+    if (entrada && entrada.trim()) {
+      ch = await resolverEntradaYouTube(entrada.trim());
+      if (!ch) window.alert('No he podido resolver ese canal de YouTube. Revísalo e inténtalo de nuevo desde el icono ⚙.');
+    }
+  }
+  if (ch) {
+    SETTINGS.ytChannel[login] = ch;                    // se graba y persiste
+    guardarSettings();
+    state[s.name].youtubeChannelId = ch;
+    render();
+    fetchYoutubeLiveStatus();
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   RENDER
+   ════════════════════════════════════════════════════════════════ */
+function fmtV(n) { return n >= 1000 ? (n/1000).toFixed(1)+'k' : String(n); }
+
+function buildCard(s) {
+  const isLive = s.twitchLive || s.youtubeLive;
+  const card = document.createElement('div');
+  card.className = `card ${isLive ? 'live' : 'offline'}`;
+
+  const totalViewers = (s.twitchLive ? s.twitchViewers : 0) + (s.youtubeLive ? s.youtubeViewers : 0);
+  const gameLabel = s.twitchGame || (s.youtubeLive ? 'YouTube Live' : '');
+
+  // Cada ficha lleva su icono de ajustes (⚙) para elegir la plataforma
+  // preferida, y una insignia (🌐/▶️/🎭) que muestra cuál está activa.
+  // Al pulsar la ficha (fuera del ⚙) se abre en esa plataforma.
+  const pref = getPref(s.twitch);
+  const prefMeta = PREFS[pref];
+  card.innerHTML = `
+    <div class="card-thumb">
+      <img src="${s.avatar}" alt="${s.name}" onerror="this.src='${DEFAULT_AVATAR}'">
+      ${isLive ? `<span class="live-badge"><span class="dot"></span><span>Live</span></span>` : ''}
+      ${isLive && totalViewers > 0 ? `<span class="viewers">${fmtV(totalViewers)}</span>` : ''}
+      <button class="gear" title="Elegir plataforma (ahora: ${prefMeta.label})"
+        onclick="event.stopPropagation(); abrirMenuPref(this, '${s.twitch}')">${GEAR_ICON}</button>
+      <span class="pref-badge" title="Se abrirá en: ${prefMeta.label}">${prefMeta.icon}</span>
+      <span class="play-hint">${PLAY_ICON}</span>
+    </div>
+    <div class="card-info">
+      <div class="card-name">${s.name}</div>
+      ${isLive ? `<div class="card-game">${gameLabel}</div>` : `<div class="offline-tag">Desconectado</div>`}
+    </div>`;
+
+  // La ficha entera es pulsable: abre el streamer en su plataforma preferida.
+  card.addEventListener('click', () => abrirStreamer(s.twitch));
+  return card;
+}
+
+function render() {
+  const lg = document.getElementById('liveGrid');
+  const og = document.getElementById('offlineGrid');
+  lg.innerHTML = og.innerHTML = '';
+  Object.values(state)
+    .sort((a, b) => ((b.twitchViewers + b.youtubeViewers) - (a.twitchViewers + a.youtubeViewers)))
+    .forEach(s => {
+      const isLive = s.twitchLive || s.youtubeLive;
+      (isLive ? lg : og).appendChild(buildCard(s));
+    });
+  applyFilter(currentFilter);
+  updateLiveCount();
+}
+
+function updateLiveCount() {
+  const n = Object.values(state).filter(s => s.twitchLive || s.youtubeLive).length;
+  document.getElementById('liveCountText').textContent = `${n} en directo`;
+  document.getElementById('liveCountBadge').style.display = n > 0 ? 'flex' : 'none';
+}
+
+let currentFilter = 'all';
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    applyFilter(currentFilter);
+  });
+});
+function applyFilter(f) {
+  document.getElementById('liveSection').style.display    = f === 'offline' ? 'none' : '';
+  document.getElementById('offlineSection').style.display = f === 'live'    ? 'none' : '';
+  // Al enfocar solo los desconectados, se muestran todos (desdoble); en la
+  // vista normal quedan en una sola línea y el resto ocultos.
+  document.getElementById('offlineGrid').classList.toggle('expandido', f === 'offline');
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ABRIR CANAL (modo clásico) — ventana nueva apuntando directamente al
+   sitio de la plataforma. Es la vía que usa el modo "web" del toggle
+   de Twitch, y también la reserva si el modo "teatro" no puede cargar.
+   ════════════════════════════════════════════════════════════════ */
+const TWITCH_ICON = `<svg viewBox="0 0 24 24"><path d="M2.5 1L1 5v16h5v3h3l3-3h4l5-5V1H2.5zM21 15l-3 3h-5l-3 3v-3H5V3h16v12z"/><path d="M18 7h-2v5h2V7zm-5 0h-2v5h2V7z"/></svg>`;
+const YT_ICON = `<svg viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1C4.5 20.5 12 20.5 12 20.5s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.7 15.5V8.5l6.3 3.5-6.3 3.5z"/></svg>`;
+const GEAR_ICON = `<svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.49.49 0 0 0 .12.61l2.03 1.58c-.05.3-.07.62-.07.94 0 .32.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>`;
+const PLAY_ICON = `<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>`;
+
+// Tamaño y posición de las ventanas emergentes (streamer y modo teatro):
+// una fracción de la pantalla útil, centrada, en vez de ocupar toda la
+// pantalla anclada en la esquina superior izquierda.
+// availWidth/availHeight ya descuentan el hueco de la barra de tareas.
+function ventanaCentrada(fraccion = 0.7) {
+  const aw = window.screen.availWidth, ah = window.screen.availHeight;
+  const w = Math.round(aw * fraccion);
+  const h = Math.round(ah * fraccion);
+  const left = Math.round((aw - w) / 2);
+  const top = Math.round((ah - h) / 2);
+  return { w, h, left, top };
+}
+
+function openChannel(platform, idOrHandle) {
+  if (!idOrHandle) return;
+  const url = platform === 'twitch'
+    ? `https://www.twitch.tv/${idOrHandle}`
+    : `https://www.youtube.com/${idOrHandle}/live`;
+  const { w, h, left, top } = ventanaCentrada();
+  const features = `popup=yes,width=${w},height=${h},left=${left},top=${top},toolbar=no,menubar=no,location=no,status=no,scrollbars=no`;
+  const win = window.open(url, '_blank', features);
+  if (win) {
+    win.focus();
+    const centrar = () => {
+      try { if (win.moveTo) win.moveTo(left, top); if (win.resizeTo) win.resizeTo(w, h); } catch (e) {}
+    };
+    centrar();
+    // Firefox a veces ignora moveTo/resizeTo si se llaman antes de que la
+    // ventana emergente termine de asentarse; repetirlo tras un instante
+    // lo arregla sin afectar a navegadores donde ya funcionó a la primera.
+    setTimeout(centrar, 300);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   MODO TEATRO — 1 clic: reproductor embebido, sin chat, autoplay,
+   máxima calidad y pantalla completa automática.
+
+   La ventana emergente carga ESTA MISMA PÁGINA otra vez, pero con un
+   parámetro en la URL (?watch=twitch:canal / ?watch=yt:ID). Al detectar
+   ese parámetro, la página se transforma a sí misma en el reproductor
+   a pantalla completa (ver runPlayerMode() más abajo). Como es tu
+   propio origen real, Twitch recibe un "parent" válido y YouTube un
+   referer válido.
+
+   Requisito: sirve el archivo desde un origen http/https real
+   (p.ej. `python3 -m http.server` y abre http://localhost:8000/...).
+   Con file:// no hay hostname y los embeds seguirán quejándose.
+   ════════════════════════════════════════════════════════════════ */
+function openWatchWindow(watchParam) {
+  const { w, h, left, top } = ventanaCentrada();
+  const features = `popup=yes,width=${w},height=${h},left=${left},top=${top},toolbar=no,menubar=no,location=no,status=no,scrollbars=no`;
+  // Reusar la URL actual (misma página, mismo origen) + el parámetro watch.
+  const base = window.location.href.split('?')[0].split('#')[0];
+  const url = base + '?watch=' + encodeURIComponent(watchParam);
+  const win = window.open(url, '_blank', features);
+  if (win) { win.focus(); try { win.moveTo(left, top); win.resizeTo(w, h); } catch(e){} }
+  return win;
+}
+
+function openTwitchTheater(login) {
+  if (!login) return;
+  const win = openWatchWindow('twitch:' + login);
+  if (!win) openChannel('twitch', login); // reserva si el navegador bloquea el popup
+}
+
+function openYoutubeTheater(channelId, ytHandle, videoId) {
+  // Con videoId abrimos ese directo concreto (el horizontal principal);
+  // sin él, el directo genérico del canal.
+  const param = videoId ? ('ytv:' + videoId) : (channelId ? ('yt:' + channelId) : null);
+  if (!param) { openChannel('youtube', ytHandle); return; }
+  const win = openWatchWindow(param);
+  if (!win) openChannel('youtube', ytHandle);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   MODO REPRODUCTOR — se activa cuando la página se abre con
+   ?watch=twitch:canal  ó  ?watch=yt:CHANNEL_ID
+   Sustituye todo el contenido por el reproductor a pantalla completa.
+   Devuelve true si ha tomado el control (para que init() no siga).
+   ════════════════════════════════════════════════════════════════ */
+function runPlayerMode() {
+  const params = new URLSearchParams(window.location.search);
+  const watch = params.get('watch');
+  if (!watch) return false;
+
+  const [platform, ...rest] = watch.split(':');
+  const id = rest.join(':');
+  const parentHost = window.location.hostname || 'localhost';
+  const parents = Array.from(new Set([parentHost, 'localhost', '127.0.0.1']));
+
+  document.title = (platform === 'twitch' ? id + ' · Twitch' : 'YouTube · en directo');
+  document.body.style.margin = '0';
+  document.body.style.overflow = 'hidden';
+  document.body.style.background = '#000';
+
+  document.body.innerHTML = `
+    <div id="stage" style="position:fixed;inset:0;background:#000"></div>
+    <div id="gate" style="position:fixed;inset:0;z-index:10;display:flex;
+      flex-direction:column;align-items:center;justify-content:center;gap:18px;
+      background:radial-gradient(circle at 50% 40%,#1c1c22,#000);cursor:pointer;
+      font-family:'Space Grotesk',system-ui,sans-serif;color:#fff;user-select:none">
+      <div style="width:96px;height:96px;border-radius:50%;
+        background:${platform === 'twitch' ? '#9147ff' : '#ff0000'};
+        display:flex;align-items:center;justify-content:center;
+        box-shadow:0 8px 40px ${platform === 'twitch' ? 'rgba(145,71,255,.5)' : 'rgba(255,0,0,.5)'}">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="#fff" style="margin-left:5px"><path d="M8 5v14l11-7z"/></svg>
+      </div>
+      <div style="font-size:1.15rem;font-weight:600">Ver ${id} con sonido</div>
+      <div style="font-size:.8rem;opacity:.6">Un clic: sonido + pantalla completa</div>
+    </div>`;
+
+  const stage = document.getElementById('stage');
+  const gate = document.getElementById('gate');
+
+  function enterFullscreen() {
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen;
+    if (req) { try { req.call(el); } catch(e){} }
+  }
+
+  if (platform === 'twitch') {
+    const parentQS = parents.map(p => 'parent=' + encodeURIComponent(p)).join('&');
+
+    try {
+      localStorage.setItem('video-quality', '{"default":"chunked"}');
+    } catch(e){}
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'tw';
+    iframe.style.cssText = 'width:100%;height:100%;border:0';
+    iframe.allow = 'autoplay; fullscreen';
+    iframe.setAttribute('allowfullscreen', '');
+    iframe.src = `https://player.twitch.tv/?channel=${encodeURIComponent(id)}&${parentQS}`
+               + `&muted=true&autoplay=true&quality=chunked&parent=${encodeURIComponent(parentHost)}`;
+    stage.appendChild(iframe);
+
+    gate.addEventListener('click', () => {
+      enterFullscreen();
+      try { localStorage.setItem('video-quality', '{"default":"chunked"}'); } catch(e){}
+      iframe.src = `https://player.twitch.tv/?channel=${encodeURIComponent(id)}&${parentQS}`
+                 + `&muted=false&autoplay=true&quality=chunked&parent=${encodeURIComponent(parentHost)}`;
+      gate.remove();
+    }, { once: true });
+
+  } else { // youtube
+    const iframe = document.createElement('iframe');
+    iframe.id = 'yt';
+    iframe.style.cssText = 'width:100%;height:100%;border:0';
+    iframe.allow = 'autoplay; fullscreen; encrypted-media';
+    iframe.setAttribute('allowfullscreen', '');
+    // 'ytv:VIDEOID' → ese directo concreto (el horizontal); 'yt:CHANNELID' → el genérico del canal.
+    iframe.src = (platform === 'ytv')
+      ? `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&playsinline=1&enablejsapi=1`
+      : `https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(id)}&autoplay=1&mute=1&playsinline=1&enablejsapi=1`;
+    stage.appendChild(iframe);
+
+    function ytCmd(func, args) {
+      try { iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch(e){}
+    }
+
+    gate.addEventListener('click', () => {
+      enterFullscreen();
+      ytCmd('unMute'); ytCmd('setVolume', [100]); ytCmd('playVideo'); ytCmd('setPlaybackQuality', ['highres']);
+      [200, 700, 1500].forEach(t => setTimeout(() => {
+        ytCmd('unMute'); ytCmd('playVideo'); ytCmd('setPlaybackQuality', ['highres']);
+      }, t));
+      gate.remove();
+    }, { once: true });
+  }
+  return true;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   TEMPORIZADOR — ya NO recarga la página (cortaría un directo a
+   pantalla completa); solo relanza la consulta a Twitch cada 5 min.
+   ════════════════════════════════════════════════════════════════ */
+const TOTAL = TWITCH_REFRESH_MS / 1000;
+let remaining = TOTAL;
+const ringFill = document.getElementById('ringFill');
+const ringLabel = document.getElementById('ringLabel');
+const refreshText = document.getElementById('refreshText');
+const C = 2 * Math.PI * 11;
+ringFill.style.strokeDasharray = C;
+ringFill.style.strokeDashoffset = 0;
+function tickTimer() {
+  remaining--;
+  if (remaining <= 0) { remaining = TOTAL; fetchTwitchData(); }
+  ringFill.style.strokeDashoffset = C * (1 - remaining / TOTAL);
+  const m = Math.floor(remaining/60), s = (remaining%60).toString().padStart(2,'0');
+  ringLabel.textContent = `${m}:${s}`;
+  refreshText.textContent = `Twitch en ${m}:${s}`;
+}
+setInterval(tickTimer, 1000);
+function forceRefresh() { remaining = TOTAL; fetchTwitchData(); }
+
+/* ════════════════════════════════════════════════════════════════
+   NOTIFICACIONES DE NUEVOS DIRECTOS
+   ════════════════════════════════════════════════════════════════ */
+const LIVE_STATE_KEY = 'twyt_live_state';
+
+function notifyNewLive() {
+  let prev = {};
+  try { prev = JSON.parse(localStorage.getItem(LIVE_STATE_KEY) || '{}'); } catch (e) {}
+  const current = {};
+  const newlyLive = [];
+  Object.values(state).forEach(s => {
+    const isLive = s.twitchLive || s.youtubeLive;
+    current[s.name] = isLive;
+    if (isLive && !prev[s.name]) newlyLive.push(s);
+  });
+  localStorage.setItem(LIVE_STATE_KEY, JSON.stringify(current));
+  if (!newlyLive.length) return;
+
+  newlyLive.forEach((s, i) => setTimeout(() => showToast(s), i * 300));
+
+  if ('Notification' in window) {
+    if (Notification.permission === 'granted') {
+      newlyLive.forEach(s => {
+        const n = new Notification(`${s.name} ha empezado un directo`, {
+          body: s.twitchGame || s.youtubeTitle || '¡Ya está en directo!',
+          icon: s.avatar
+        });
+        n.onclick = () => { window.focus(); s.twitchLive ? openTwitchTheater(s.twitch) : openYoutubeTheater(s.youtubeChannelId, s.ytHandle); };
+      });
+    } else if (Notification.permission !== 'denied') {
+      Notification.requestPermission();
+    }
+  }
+}
+
+function showToast(s) {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.innerHTML = `
+    <img src="${s.avatar}" alt="${s.name}" onerror="this.src='${DEFAULT_AVATAR}'">
+    <div class="toast-text">
+      <div class="toast-title">${s.name} empezó directo</div>
+      <div class="toast-sub">${s.twitchGame || s.youtubeTitle || 'Pulsa para ver'}</div>
+    </div>`;
+  toast.addEventListener('click', () => s.twitchLive ? openTwitchTheater(s.twitch) : openYoutubeTheater(s.youtubeChannelId, s.ytHandle));
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('leaving');
+    setTimeout(() => toast.remove(), 250);
+  }, 8000);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   DESCUBRIMIENTO — streams destacados en directo de Twitch (helix/streams
+   sin filtro = los más vistos ahora mismo). Usa el token de app.
+   ════════════════════════════════════════════════════════════════ */
+function thumb(url, w, h) {
+  return (url || '').replace('{width}', w).replace('{height}', h);
+}
+
+async function fetchDiscover() {
+  const body = document.getElementById('discoverBody');
+  try {
+    const token = await getTwitchToken();
+    const headers = { 'Client-Id': TWITCH_CLIENT_ID, 'Authorization': `Bearer ${token}` };
+    // language=es → solo streams en español entre los más vistos ahora mismo.
+    const resp = await fetchWithRetry('https://api.twitch.tv/helix/streams?language=es&first=6', { headers });
+    if (!resp.ok) throw new Error('discover ' + resp.status);
+    const streams = (await resp.json()).data || [];
+    if (!streams.length) { body.innerHTML = '<div class="discover-loading">Sin streams ahora mismo.</div>'; return; }
+
+    document.getElementById('discoverSub').textContent = 'Top en vivo · español';
+    const feat = streams[0];
+    const rest = streams.slice(1, 5);
+
+    const featHtml = `
+      <div class="discover-feature" onclick="openTwitchTheater('${feat.user_login}')" title="Ver ${feat.user_name} en teatro">
+        <img src="${thumb(feat.thumbnail_url, 640, 360)}" alt="${feat.user_name}" loading="lazy">
+        <span class="df-live"><span></span>Live</span>
+        <span class="df-viewers">👁 ${fmtV(feat.viewer_count)}</span>
+        <div class="df-overlay">
+          <div class="df-title">${feat.title ? feat.title.replace(/</g,'&lt;') : feat.user_name}</div>
+          <div class="df-meta"><b>${feat.user_name}</b> · ${feat.game_name || 'Sin categoría'}</div>
+        </div>
+      </div>`;
+
+    const stripHtml = `<div class="discover-strip">` + rest.map(s => `
+      <div class="ds-item" onclick="openTwitchTheater('${s.user_login}')" title="${s.user_name} · ${s.game_name || ''} · ${fmtV(s.viewer_count)} espectadores">
+        <img src="${thumb(s.thumbnail_url, 320, 180)}" alt="${s.user_name}" loading="lazy">
+        <span class="ds-v">${fmtV(s.viewer_count)}</span>
+      </div>`).join('') + `</div>`;
+
+    body.innerHTML = featHtml + stripHtml;
+  } catch (e) {
+    console.error('discover', e);
+    body.innerHTML = '<div class="discover-loading">No se pudo cargar el descubrimiento.</div>';
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   TVE PLAY — intentamos embeber su directo; si RTVE bloquea el iframe
+   (cabeceras X-Frame-Options/CSP, muy probable), el onload no llega a
+   marcar 'ok' y mostramos el botón que abre TVE Play en el navegador.
+   ════════════════════════════════════════════════════════════════ */
+function renderTveFallback(msg) {
+  const body = document.getElementById('tveBody');
+  body.innerHTML = `
+    <div class="tve-fallback">
+      <div class="tve-logo">TVE <span>Play</span></div>
+      <p>${msg || 'RTVE no permite incrustar su reproductor aquí, pero puedes abrirlo directo en una pestaña.'}</p>
+      <a class="tve-btn" href="https://www.rtve.es/play/videos/directo/la-1/" target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        Abrir TVE Play — La 1 en directo
+      </a>
+    </div>`;
+}
+
+function initTvePanel() {
+  const body = document.getElementById('tveBody');
+  // Probamos el embed oficial del directo de La 1.
+  const iframe = document.createElement('iframe');
+  iframe.allow = 'autoplay; fullscreen; encrypted-media';
+  iframe.setAttribute('allowfullscreen', '');
+  iframe.src = 'https://www.rtve.es/play/videos/directo/la-1/';
+  let settled = false;
+  iframe.addEventListener('load', () => {
+    // En muchos navegadores un iframe bloqueado por X-Frame-Options
+    // igualmente dispara 'load' con about:blank; no es 100% fiable, pero
+    // si RTVE lo permitiera, el usuario vería el contenido. Damos margen.
+    settled = true;
+  });
+  iframe.addEventListener('error', () => { if (!settled) renderTveFallback(); });
+  body.innerHTML = '';
+  body.appendChild(iframe);
+  // Red de seguridad: si a los 3.5s el marco sigue en blanco (bloqueo),
+  // caemos al botón. Como no podemos leer el contenido de otro origen,
+  // usamos el fallback salvo que el usuario lo prefiera embebido.
+  setTimeout(() => {
+    // Detección conservadora: intentamos acceder al documento; si lanza
+    // (cross-origin cargado) es que SÍ hay contenido de RTVE => lo dejamos.
+    try {
+      const doc = iframe.contentDocument;
+      if (doc && doc.body && doc.body.childElementCount === 0) {
+        renderTveFallback();
+      }
+    } catch (e) {
+      // SecurityError = cross-origin cargó contenido real de RTVE: lo dejamos embebido.
+    }
+  }, 3500);
+}
+
+
+async function init() {
+  // Si la página se ha abierto como reproductor (?watch=...), tomar ese
+  // camino y no montar el panel de streamers.
+  if (runPlayerMode()) return;
+
+  // ¿Volvemos de un login de Twitch? Captura el token del hash cuanto antes.
+  captureTokenFromHash();
+
+  // Claves de API (Twitch/YouTube), antes de cualquier llamada que las use.
+  await cargarClaves();
+
+  // Carga los ajustes persistentes (disco vía servidor; cookie/localStorage
+  // de reserva) ANTES del primer render, para no parpadear con los valores
+  // por defecto.
+  await cargarSettings();
+
+  // Pasa los modos guardados de versiones antiguas (por nombre) a login estable.
+  migrarModosALogin();
+
+  render();
+  await resolveYoutubeChannelIds();
+  render(); // re-pinta ya con los channelId de YouTube resueltos
+  await fetchTwitchData();
+  await fetchYoutubeLiveStatus();
+  setInterval(fetchYoutubeLiveStatus, YOUTUBE_REFRESH_MS);
+
+  // Paneles inferiores (no bloquean el arranque principal).
+  fetchDiscover();
+  setInterval(fetchDiscover, TWITCH_REFRESH_MS);
+  initTvePanel();
+
+  // Cuenta de Twitch: si hay token válido, sustituye la lista por tus
+  // seguidos reales y re-renderiza. Si no, deja la lista actual (caché o reserva).
+  initTwitchAccount();
+}
+init();
+</script>
+</body>
+</html>
